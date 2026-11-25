@@ -69,3 +69,26 @@ def test_spa_fallback(server):
     _, base = server
     code, body = call(base + "/plan")
     assert code == 200 and "app" in body
+
+
+def raw(url, method, body: bytes, headers: dict):
+    req = urllib.request.Request(url, data=body, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
+def test_rejects_cross_site_simple_post(server):
+    st, base = server
+    # A form/no-cors fetch from another website can only send text/plain etc. without a CORS preflight.
+    code = raw(base + "/api/proposals/2026-W49/p1", "POST", b'{"accept": true}', {"Content-Type": "text/plain"})
+    assert code == 415
+    assert st.proposals("2026-W49")[0].status == "pending"
+
+
+def test_rejects_foreign_host_header(server):
+    _, base = server
+    # DNS-rebinding: a page on evil.example resolving to 127.0.0.1 sends its own Host header.
+    assert raw(base + "/api/bundle", "GET", None, {"Host": "evil.example:8787"}) == 403

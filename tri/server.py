@@ -36,7 +36,25 @@ class Handler(SimpleHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         return json.loads(self.rfile.read(n) or b"null")
 
+    def _host_ok(self) -> bool:
+        # Blocks DNS-rebinding: only answer requests addressed to this machine by name.
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
+        return host in ("localhost", "127.0.0.1", "::1")
+
+    def _guard(self, write: bool) -> bool:
+        """Return True if the request may proceed; otherwise send the error."""
+        if not self._host_ok():
+            self._json(403, {"error": "forbidden host"})
+            return False
+        # Other websites can't send application/json to us without a CORS preflight, which we never grant.
+        if write and (self.headers.get("Content-Type") or "").split(";")[0].strip() != "application/json":
+            self._json(415, {"error": "expected application/json"})
+            return False
+        return True
+
     def do_GET(self):
+        if not self._guard(write=False):
+            return
         path = self.path.split("?")[0]
         if path == "/api/bundle":
             return self._json(200, build_bundle(self.store, date.today()))
@@ -47,6 +65,8 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
+        if not self._guard(write=True):
+            return
         path = self.path.split("?")[0]
         m = _PROPOSAL.match(path)
         if m:
@@ -64,6 +84,8 @@ class Handler(SimpleHTTPRequestHandler):
         return self._json(404, {"error": "not found"})
 
     def do_PUT(self):
+        if not self._guard(write=True):
+            return
         path = self.path.split("?")[0]
         try:
             body = self._body()
