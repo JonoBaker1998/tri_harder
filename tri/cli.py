@@ -32,6 +32,22 @@ def cmd_import(args, store: Store) -> int:
     return 0
 
 
+def cmd_summary(args, store: Store) -> int:
+    import json
+    from datetime import date
+
+    from .metrics import week_summary
+    from .weeks import iso_week, previous_week
+
+    today = date.fromisoformat(args.today) if args.today else date.today()
+    last = args.week or previous_week(iso_week(today))
+    weeks = [last]
+    for _ in range(args.weeks - 1):
+        weeks.insert(0, previous_week(weeks[0]))
+    print(json.dumps([week_summary(store, w, today) for w in weeks], indent=1, ensure_ascii=False))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m tri", description="tri_harder training data tools")
     sub = p.add_subparsers(dest="command", required=True)
@@ -39,6 +55,11 @@ def build_parser() -> argparse.ArgumentParser:
     imp = sub.add_parser("import", help="import .gpx/.fit files")
     imp.add_argument("files", nargs="+")
     imp.set_defaults(func=cmd_import)
+    sm = sub.add_parser("summary", help="print compact JSON of a training week (for Claude commands)")
+    sm.add_argument("--week", help="ISO week, e.g. 2026-W48 (default: last completed week)")
+    sm.add_argument("--weeks", type=int, default=1, help="how many weeks ending at --week")
+    sm.add_argument("--today", help=argparse.SUPPRESS)
+    sm.set_defaults(func=cmd_summary)
     return p
 
 

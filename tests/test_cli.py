@@ -21,3 +21,13 @@ def test_import_command(tmp_path, monkeypatch):
     monkeypatch.setenv("TRI_DATA", str(tmp_path))
     main(["import", str(FIX / "run.gpx")])
     assert len(Store(tmp_path).activities()) == 1
+
+
+def test_summary_command_prints_json(tmp_path, monkeypatch, capsys):
+    import json
+
+    monkeypatch.setenv("TRI_DATA", str(tmp_path))
+    main(["summary", "--week", "2026-W48"])
+    out = json.loads(capsys.readouterr().out)
+    assert out[0]["week"] == "2026-W48"
+    assert out[0]["on_track"]["status"] == "unknown"
