@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 from .model import Race
@@ -69,6 +70,48 @@ def cmd_sync(args, store: Store) -> int:
     return 0
 
 
+def cmd_serve(args, store: Store) -> int:
+    from datetime import date
+    from pathlib import Path
+
+    from . import garmin
+    from .server import make_server
+
+    static = Path(args.static)
+    if not (static / "index.html").exists():
+        print(f"Note: {static}/index.html not found — run `npm run build` in web/ first (API still works).")
+    srv = make_server(store, args.port, static, sync=lambda: garmin.sync(store, sync_since(store, date.today())))
+    print(f"tri_harder running at http://localhost:{srv.server_address[1]}  (Ctrl+C to stop)")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+def cmd_publish(args, store: Store) -> int:
+    import getpass
+    import json
+    from datetime import date
+    from pathlib import Path
+
+    from .bundle import build_bundle
+    from .publish import encrypt
+
+    if args.fixture:
+        data, passphrase = {"hello": "world"}, "test-pass"
+    else:
+        passphrase = os.environ.get("TRI_PASSPHRASE") or getpass.getpass("Passphrase for the published data: ")
+        if not passphrase:
+            raise SystemExit("A passphrase is required (set TRI_PASSPHRASE or type one).")
+        data = build_bundle(store, date.today(), privacy_m=args.privacy_m)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(encrypt(json.dumps(data, ensure_ascii=False).encode("utf-8"), passphrase))
+    print(f"Wrote encrypted data to {out} ({out.stat().st_size // 1024} KB)")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m tri", description="tri_harder training data tools")
     sub = p.add_subparsers(dest="command", required=True)
@@ -85,6 +128,15 @@ def build_parser() -> argparse.ArgumentParser:
     sy.add_argument("--since", help="YYYY-MM-DD (default: last sync - 2 days, or 12 weeks)")
     sy.add_argument("--today", help=argparse.SUPPRESS)
     sy.set_defaults(func=cmd_sync)
+    sv = sub.add_parser("serve", help="run the app locally")
+    sv.add_argument("--port", type=int, default=8787)
+    sv.add_argument("--static", default="web/dist")
+    sv.set_defaults(func=cmd_serve)
+    pb = sub.add_parser("publish", help="write encrypted data for GitHub Pages")
+    pb.add_argument("--out", default="public/data.enc")
+    pb.add_argument("--privacy-m", type=float, default=300, help="trim track ends within this many metres of a home base")
+    pb.add_argument("--fixture", action="store_true", help=argparse.SUPPRESS)
+    pb.set_defaults(func=cmd_publish)
     return p
 
 

@@ -46,3 +46,26 @@ def test_sync_default_since(tmp_path, monkeypatch):
     seen.clear()
     main(["sync", "--today", "2026-11-25"])
     assert seen["since"] == date(2026, 11, 18)  # last sync minus 2 days
+
+
+def test_publish_command_writes_encrypted(tmp_path, monkeypatch):
+    import json
+
+    import tri.publish
+    monkeypatch.setattr(tri.publish, "ITERATIONS", 1000)
+    monkeypatch.setenv("TRI_DATA", str(tmp_path / "data"))
+    monkeypatch.setenv("TRI_PASSPHRASE", "pw")
+    out = tmp_path / "data.enc"
+    main(["publish", "--out", str(out)])
+    bundle = json.loads(tri.publish.decrypt(out.read_bytes(), "pw"))
+    assert "metrics" in bundle
+
+
+def test_publish_requires_passphrase(tmp_path, monkeypatch):
+    import pytest
+
+    monkeypatch.setenv("TRI_DATA", str(tmp_path))
+    monkeypatch.setenv("TRI_PASSPHRASE", "")
+    monkeypatch.setattr("getpass.getpass", lambda *a: "")
+    with pytest.raises(SystemExit):
+        main(["publish", "--out", str(tmp_path / "x.enc")])

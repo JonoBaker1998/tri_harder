@@ -1,0 +1,94 @@
+"""Local server: serves the built web app and a small JSON API for writes. Binds to localhost only."""
+from __future__ import annotations
+
+import json
+import re
+from datetime import date, datetime
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Callable
+
+from .bundle import build_bundle
+from .model import Race
+from .plan import ProposalError, decide
+from .store import Store
+
+_PROPOSAL = re.compile(r"^/api/proposals/(\d{4}-W\d{2})/([\w.-]+)$")
+
+
+class Handler(SimpleHTTPRequestHandler):
+    store: Store
+    sync: Callable[[], int]
+
+    def log_message(self, fmt, *args):  # quieter console
+        pass
+
+    def _json(self, code: int, obj) -> None:
+        body = json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        return json.loads(self.rfile.read(n) or b"null")
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path == "/api/bundle":
+            return self._json(200, build_bundle(self.store, date.today()))
+        if path.startswith("/api/"):
+            return self._json(404, {"error": "not found"})
+        if not (Path(self.directory) / path.lstrip("/")).is_file():
+            self.path = "/index.html"  # single-page app fallback
+        return super().do_GET()
+
+    def do_POST(self):
+        path = self.path.split("?")[0]
+        m = _PROPOSAL.match(path)
+        if m:
+            try:
+                accept = bool((self._body() or {}).get("accept"))
+                p = decide(self.store, m[1], m[2], accept, datetime.now().isoformat(timespec="seconds"))
+                return self._json(200, p.to_dict())
+            except ProposalError as e:
+                return self._json(409, {"error": str(e)})
+        if path == "/api/sync":
+            try:
+                return self._json(200, {"written": self.sync()})
+            except Exception as e:  # Garmin login/network problems
+                return self._json(502, {"error": f"Garmin sync failed: {e}"})
+        return self._json(404, {"error": "not found"})
+
+    def do_PUT(self):
+        path = self.path.split("?")[0]
+        try:
+            body = self._body()
+            if path == "/api/races":
+                self.store.save_races([Race.from_dict(r) for r in body])
+                return self._json(200, {"ok": True})
+            if path == "/api/settings":
+                self.store.save_settings({**self.store.settings(), **body})
+                return self._json(200, {"ok": True})
+        except (TypeError, ValueError, AttributeError) as e:
+            return self._json(400, {"error": f"bad request: {e}"})
+        return self._json(404, {"error": "not found"})
+
+
+class LocalServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def server_bind(self):
+        # HTTPServer.server_bind does a reverse-DNS lookup (getfqdn) that can hang ~30s on macOS.
+        import socketserver
+
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = "localhost", self.server_address[1]
+
+
+def make_server(store: Store, port: int, static_dir: Path, sync: Callable[[], int]) -> "LocalServer":
+    handler = type("BoundHandler", (Handler,), {"store": store, "sync": staticmethod(sync)})
+    return LocalServer(("127.0.0.1", port), partial(handler, directory=str(static_dir)))
