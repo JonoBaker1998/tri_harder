@@ -48,6 +48,27 @@ def cmd_summary(args, store: Store) -> int:
     return 0
 
 
+def sync_since(store: Store, today) -> "date":
+    from datetime import date, timedelta
+
+    last = store.settings().get("last_sync")
+    if last:
+        return date.fromisoformat(last[:10]) - timedelta(days=2)
+    return today - timedelta(days=84)
+
+
+def cmd_sync(args, store: Store) -> int:
+    from datetime import date
+
+    from . import garmin
+
+    today = date.fromisoformat(args.today) if args.today else date.today()
+    since = date.fromisoformat(args.since) if args.since else sync_since(store, today)
+    n = garmin.sync(store, since, today=today)
+    print(f"Synced {n} activities from Garmin since {since}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m tri", description="tri_harder training data tools")
     sub = p.add_subparsers(dest="command", required=True)
@@ -60,6 +81,10 @@ def build_parser() -> argparse.ArgumentParser:
     sm.add_argument("--weeks", type=int, default=1, help="how many weeks ending at --week")
     sm.add_argument("--today", help=argparse.SUPPRESS)
     sm.set_defaults(func=cmd_summary)
+    sy = sub.add_parser("sync", help="pull activities from Garmin Connect")
+    sy.add_argument("--since", help="YYYY-MM-DD (default: last sync - 2 days, or 12 weeks)")
+    sy.add_argument("--today", help=argparse.SUPPRESS)
+    sy.set_defaults(func=cmd_sync)
     return p
 
 

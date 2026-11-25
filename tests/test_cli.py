@@ -31,3 +31,18 @@ def test_summary_command_prints_json(tmp_path, monkeypatch, capsys):
     out = json.loads(capsys.readouterr().out)
     assert out[0]["week"] == "2026-W48"
     assert out[0]["on_track"]["status"] == "unknown"
+
+
+def test_sync_default_since(tmp_path, monkeypatch):
+    from datetime import date
+
+    import tri.garmin as g
+    seen = {}
+    monkeypatch.setenv("TRI_DATA", str(tmp_path))
+    monkeypatch.setattr(g, "sync", lambda store, since, **k: seen.setdefault("since", since) and 0)
+    main(["sync", "--today", "2026-11-25"])
+    assert seen["since"] == date(2026, 9, 2)  # 84 days back on first run
+    Store(tmp_path).save_settings({"last_sync": "2026-11-20T10:00:00"})
+    seen.clear()
+    main(["sync", "--today", "2026-11-25"])
+    assert seen["since"] == date(2026, 11, 18)  # last sync minus 2 days

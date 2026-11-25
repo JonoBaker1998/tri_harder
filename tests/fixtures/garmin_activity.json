@@ -1,0 +1,15 @@
+{
+  "activityId": 17123456789,
+  "activityName": "Amsterdam Running",
+  "activityType": {"typeKey": "running"},
+  "startTimeLocal": "2026-11-24 07:12:05",
+  "startTimeGMT": "2026-11-24 06:12:05",
+  "duration": 2712.5,
+  "movingDuration": 2650.0,
+  "distance": 8034.2,
+  "elevationGain": 21.0,
+  "averageHR": 148.0,
+  "maxHR": 171.0,
+  "averageSpeed": 2.962,
+  "avgPower": null
+}
