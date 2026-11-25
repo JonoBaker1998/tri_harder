@@ -7,6 +7,7 @@ import Races from './pages/Races'
 import Settings from './pages/Settings'
 import PlanPage from './pages/Plan'
 import Analysis from './pages/Analysis'
+import Routes_ from './pages/Routes'
 import { Empty } from './components/bits'
 
 const NAV: [string, string][] = [
@@ -33,6 +34,7 @@ function Shell() {
           <Route path="/activities/:id" element={<ActivityDetail />} />
           <Route path="/analysis" element={<Analysis />} />
           <Route path="/races" element={<Races />} />
+          <Route path="/routes" element={<Routes_ />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Empty>Coming soon.</Empty>} />
         </Routes>
