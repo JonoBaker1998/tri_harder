@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# tri_harder: private athlete data and local tooling (repo is public)
+data/
+.env
+.garminconnect/
+.venv/
+node_modules/
+web/dist/
+.DS_Store
+.superpowers/

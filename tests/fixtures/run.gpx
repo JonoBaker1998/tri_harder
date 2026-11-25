@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Morning Run &amp; Coffee</name>
+    <type>running</type>
+    <trkseg>
+      <trkpt lat="51.500000" lon="-0.120000"><ele>10</ele><time>2026-11-20T07:00:00Z</time></trkpt>
+      <trkpt lat="51.502500" lon="-0.120000"><ele>12</ele><time>2026-11-20T07:01:30Z</time></trkpt>
+      <trkpt lat="51.505000" lon="-0.120000"><ele>15</ele><time>2026-11-20T07:03:00Z</time></trkpt>
+      <trkpt lat="51.507500" lon="-0.120000"><ele>11</ele><time>2026-11-20T07:04:30Z</time></trkpt>
+      <trkpt lat="51.509000" lon="-0.120000"><ele>11</ele><time>2026-11-20T07:05:20Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

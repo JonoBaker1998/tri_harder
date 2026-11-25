@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tri"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+  "garminconnect>=0.2.19",
+  "fitdecode>=0.10",
+  "gpxpy>=1.6",
+  "cryptography>=42",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["tri"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
