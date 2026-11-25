@@ -9,10 +9,10 @@ export default function Unlock({ error, missing, unlock }: { error?: string; mis
       <form className="card stack" style={{ width: 'min(360px, 100%)' }} onSubmit={(e) => { e.preventDefault(); if (pass) unlock(pass, remember) }}>
         <h1 style={{ margin: 0 }}>tri<span style={{ color: 'var(--accent)' }}>_harder</span></h1>
         <p className="muted small" style={{ margin: 0 }}>Your training data is encrypted. Enter the passphrase you used with <code>tri publish</code>.</p>
-        <input type="password" autoFocus value={pass} onChange={(e) => setPass(e.target.value)} placeholder="Passphrase" aria-label="Passphrase" />
+        <input style={{ width: "100%" }} type="password" autoFocus value={pass} onChange={(e) => setPass(e.target.value)} placeholder="Passphrase" aria-label="Passphrase" />
         <label className="row" style={{ color: 'var(--text)' }}><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember on this device</label>
         {error && <div className="error small">{error}</div>}
-        <button className="primary" type="submit">Unlock</button>
+        <button className="primary" style={{ width: "100%" }} type="submit">Unlock</button>
       </form>
     </div>
   )
