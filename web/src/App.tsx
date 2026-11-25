@@ -5,6 +5,7 @@ import Today from './pages/Today'
 import { Activities, ActivityDetail } from './pages/Activities'
 import Races from './pages/Races'
 import Settings from './pages/Settings'
+import PlanPage from './pages/Plan'
 import { Empty } from './components/bits'
 
 const NAV: [string, string][] = [
@@ -26,6 +27,7 @@ function Shell() {
       <main>
         <Routes>
           <Route path="/" element={<Today />} />
+          <Route path="/plan" element={<PlanPage />} />
           <Route path="/activities" element={<Activities />} />
           <Route path="/activities/:id" element={<ActivityDetail />} />
           <Route path="/races" element={<Races />} />

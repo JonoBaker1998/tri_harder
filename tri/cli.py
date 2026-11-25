@@ -112,6 +112,16 @@ def cmd_publish(args, store: Store) -> int:
     return 0
 
 
+def cmd_check(args, store: Store) -> int:
+    from .check import validate
+
+    errors = validate(store)
+    for e in errors:
+        print("ERROR", e)
+    print("OK — proposals are valid" if not errors else f"{len(errors)} problem(s) found")
+    return 1 if errors else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m tri", description="tri_harder training data tools")
     sub = p.add_subparsers(dest="command", required=True)
@@ -137,6 +147,7 @@ def build_parser() -> argparse.ArgumentParser:
     pb.add_argument("--privacy-m", type=float, default=300, help="trim track ends within this many metres of a home base")
     pb.add_argument("--fixture", action="store_true", help=argparse.SUPPRESS)
     pb.set_defaults(func=cmd_publish)
+    sub.add_parser("check", help="validate proposal files written by Claude").set_defaults(func=cmd_check)
     return p
 
 
