@@ -69,6 +69,11 @@ export default function Settings() {
           <label>Max heart rate<input inputMode="numeric" value={maxHr} disabled={!local} onChange={(e) => setMaxHr(e.target.value)} /></label>
           <label>Resting heart rate<input inputMode="numeric" value={restHr} disabled={!local} onChange={(e) => setRestHr(e.target.value)} /></label>
         </div>
+        <p className="small muted" style={{ margin: 0 }}>
+          Updated from Garmin on every sync (resting: 7-day average; max: your Garmin heart-rate zone setting).
+          To change max heart rate for good, change it in Garmin Connect → Heart Rate Zones.
+          {s.lthr ? ` Threshold heart rate from Garmin: ${s.lthr} bpm.` : ''}
+        </p>
         <h3>Home bases</h3>
         <p className="small muted" style={{ margin: 0 }}>Route start points. Track ends near these are trimmed before publishing.</p>
         {bases.map((x, i) => (

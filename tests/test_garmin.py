@@ -65,3 +65,34 @@ def test_sync_without_gps(tmp_path):
             return {}
     assert sync(Store(tmp_path), date(2026, 11, 1), client=NoGps(), today=date(2026, 11, 25)) == 1
     assert Store(tmp_path).activities()[0].polyline == []
+
+
+class HrClient(FakeClient):
+    def get_heart_rates(self, cdate):
+        return {"calendarDate": cdate, "restingHeartRate": 49, "lastSevenDaysAvgRestingHeartRate": 48}
+
+    def connectapi(self, path, **kw):
+        assert path == "/biometric-service/heartRateZones"
+        return [{"sport": "RUNNING", "maxHeartRateUsed": 195, "lactateThresholdHeartRateUsed": None},
+                {"sport": "DEFAULT", "maxHeartRateUsed": 192, "lactateThresholdHeartRateUsed": 171}]
+
+
+def test_sync_updates_heart_rates_from_garmin(tmp_path):
+    st = Store(tmp_path)
+    st.save_settings({"max_hr": 190, "rest_hr": 51, "weekly_hours": "6-8"})
+    sync(st, date(2026, 11, 1), client=HrClient(), today=date(2026, 11, 27))
+    s = st.settings()
+    assert s["rest_hr"] == 48          # 7-day average, steadier than one night
+    assert s["max_hr"] == 192          # Garmin's DEFAULT zone setting
+    assert s["lthr"] == 171
+    assert s["weekly_hours"] == "6-8"  # other settings kept
+    assert s["hr_source"]["rest_hr"].startswith("Garmin")
+
+
+def test_sync_keeps_heart_rates_when_garmin_has_none(tmp_path):
+    st = Store(tmp_path)
+    st.save_settings({"max_hr": 190, "rest_hr": 51})
+    sync(st, date(2026, 11, 1), client=FakeClient(), today=date(2026, 11, 27))  # no HR endpoints at all
+    s = st.settings()
+    assert (s["max_hr"], s["rest_hr"]) == (190, 51)
+    assert "lthr" not in s

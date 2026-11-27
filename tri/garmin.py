@@ -89,6 +89,30 @@ def login():
     return g
 
 
+def heart_rates(client, today: date) -> dict:
+    """Resting HR (7-day average), max HR and lactate threshold HR from Garmin Connect. Missing values are left out."""
+    out: dict = {}
+    for day in (today, today - timedelta(days=1)):  # today's value may not exist yet early in the morning
+        try:
+            hr = client.get_heart_rates(day.isoformat()) or {}
+        except Exception:
+            break
+        rest = hr.get("lastSevenDaysAvgRestingHeartRate") or hr.get("restingHeartRate")
+        if rest:
+            out["rest_hr"] = int(rest)
+            break
+    try:
+        zones = client.connectapi("/biometric-service/heartRateZones") or []
+    except Exception:
+        zones = []
+    zone = next((z for z in zones if z.get("sport") == "DEFAULT"), zones[0] if zones else {})
+    if zone.get("maxHeartRateUsed"):
+        out["max_hr"] = int(zone["maxHeartRateUsed"])
+    if zone.get("lactateThresholdHeartRateUsed"):
+        out["lthr"] = int(zone["lactateThresholdHeartRateUsed"])
+    return out
+
+
 def sync(store: Store, since: date, client=None, today: date | None = None) -> int:
     client = client or login()
     today = today or date.today()
@@ -101,6 +125,12 @@ def sync(store: Store, since: date, client=None, today: date | None = None) -> i
         store.save_activity(to_activity(s, _polyline(details)))
         written += 1
     settings = store.settings()
+    hr = heart_rates(client, today)
+    if hr:
+        settings.update(hr)
+        labels = {"rest_hr": "Garmin 7-day resting average", "max_hr": "Garmin heart-rate zone setting",
+                  "lthr": "Garmin lactate threshold"}
+        settings["hr_source"] = {k: f"{labels[k]}, {today.isoformat()}" for k in hr}
     settings["last_sync"] = datetime.now().isoformat(timespec="seconds")
     store.save_settings(settings)
     return written
