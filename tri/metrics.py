@@ -16,7 +16,7 @@ OVERREACH_TSB = -30
 
 
 def activity_load(a: Activity, settings: dict) -> float:
-    minutes = a.duration_s / 60
+    minutes = a.active_s / 60
     mx, rest = settings.get("max_hr"), settings.get("rest_hr")
     if a.avg_hr and mx and rest and mx > rest:
         r = min(max((a.avg_hr - rest) / (mx - rest), 0.0), 1.0)
@@ -68,7 +68,7 @@ def match_sessions(plan: Plan, activities: list[Activity], today: date) -> dict:
     for s in plan.sessions:
         a = matched.get(s.id)
         if a:
-            status = "done" if a.duration_s / 60 >= DONE_RATIO * s.duration_min else "partial"
+            status = "done" if a.active_s / 60 >= DONE_RATIO * s.duration_min else "partial"
         elif s.type == "rest":
             status = "done" if s.date < today.isoformat() else "upcoming"
         else:
@@ -92,7 +92,7 @@ def _week_totals(plan: Plan, activities: list[Activity], weeks: list[str], match
         planned += s.duration_min
         aid = match["sessions"][s.id]["activity_id"]
         if aid:
-            done += min(by_id[aid].duration_s / 60, s.duration_min)
+            done += min(by_id[aid].active_s / 60, s.duration_min)
     return planned, done
 
 
@@ -104,7 +104,7 @@ def week_compliance(plan: Plan, activities: list[Activity], week: str, match: di
             by_sport.setdefault(s.sport, {"planned_min": 0, "actual_min": 0})["planned_min"] += s.duration_min
     for a in activities:
         if _in_week(a.date, week):
-            by_sport.setdefault(a.sport, {"planned_min": 0, "actual_min": 0})["actual_min"] += round(a.duration_s / 60)
+            by_sport.setdefault(a.sport, {"planned_min": 0, "actual_min": 0})["actual_min"] += round(a.active_s / 60)
     planned, done = _week_totals(plan, activities, [week], match)
     return {"week": week, "by_sport": by_sport, "compliance": round(done / planned, 3) if planned else None}
 

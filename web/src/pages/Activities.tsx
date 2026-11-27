@@ -5,6 +5,7 @@ import { Empty, SportDot } from '../components/bits'
 import Markdown from '../components/Markdown'
 import TrackMap from '../components/TrackMap'
 import { distance, duration, minutes, niceDate, pace, SPORT_LABEL } from '../format'
+import { poolRests, timeLabel, titleIn } from '../describe'
 import type { LatLngTuple } from 'leaflet'
 
 export function Activities() {
@@ -27,11 +28,11 @@ export function Activities() {
           <Link key={a.id} to={`/activities/${a.id}`} className="list-item">
             <SportDot sport={a.sport} />
             <div className="grow">
-              <div className="title">{a.name}</div>
-              <div className="small muted">{niceDate(a.start)}{b.notes[a.id] ? ' · coach note' : ''}</div>
+              <div className="title">{titleIn(b, a)}</div>
+              <div className="small muted">{niceDate(a.start)}{titleIn(b, a) !== a.name ? ` · ${a.name}` : ''}{b.notes[a.id] ? ' · coach note' : ''}</div>
             </div>
             <div className="small" style={{ textAlign: 'right' }}>
-              <div>{distance(a.distance_m)} · {duration(a.duration_s)}</div>
+              <div>{distance(a.distance_m)} · {timeLabel(a)}</div>
               <div className="muted">{pace(a.avg_speed_mps, a.sport)}{a.avg_hr ? ` · ${Math.round(a.avg_hr)} bpm` : ''}</div>
             </div>
           </Link>
@@ -50,7 +51,9 @@ export function ActivityDetail() {
   const session = b.plan.sessions.find((s) => s.id === sessionId)
   const stats: [string, string][] = [
     ['Distance', distance(a.distance_m)],
-    ['Time', duration(a.duration_s)],
+    ...(poolRests(a) && a.moving_s
+      ? [['Swim time', duration(a.moving_s)], ['Pool time', duration(a.duration_s)]] as [string, string][]
+      : [['Time', duration(a.duration_s)]] as [string, string][]),
     [a.sport === 'bike' ? 'Avg speed' : 'Avg pace', pace(a.avg_speed_mps, a.sport)],
     ['Avg HR', a.avg_hr ? `${Math.round(a.avg_hr)} bpm` : '—'],
     ['Max HR', a.max_hr ? `${Math.round(a.max_hr)} bpm` : '—'],
@@ -60,8 +63,8 @@ export function ActivityDetail() {
   return (
     <div className="stack">
       <Link to="/activities" className="small">← Activities</Link>
-      <h1 className="row"><SportDot sport={a.sport} /> {a.name}</h1>
-      <div className="muted">{niceDate(a.start)} · {a.start.slice(11, 16)} · {SPORT_LABEL[a.sport]} · from {a.source}</div>
+      <h1 className="row"><SportDot sport={a.sport} /> {titleIn(b, a)}</h1>
+      <div className="muted">{niceDate(a.start)} · {a.start.slice(11, 16)} · {SPORT_LABEL[a.sport]} · {a.name} (from {a.source})</div>
       <div className="card stats">
         {stats.map(([k, v]) => <div key={k} className="stat"><div className="v">{v}</div><div className="k">{k}</div></div>)}
       </div>

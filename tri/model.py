@@ -41,6 +41,13 @@ class Activity(_Record):
     def date(self) -> str:
         return self.start[:10]
 
+    @property
+    def active_s(self) -> float:
+        """Training time. Swims count only time swimming (pool rests excluded); other sports count elapsed time."""
+        if self.sport == "swim" and self.moving_s:
+            return self.moving_s
+        return self.duration_s
+
 
 @dataclass
 class Session(_Record):

@@ -2,8 +2,9 @@ import { Link } from 'react-router-dom'
 import { useData } from '../data'
 import { Countdown, Empty, OnTrack, SportDot } from '../components/bits'
 import Markdown from '../components/Markdown'
-import { distance, duration, minutes, niceDate, SPORT_LABEL } from '../format'
+import { distance, minutes, niceDate, SPORT_LABEL } from '../format'
 import { isoWeek } from '../weeks'
+import { timeLabel, titleIn } from '../describe'
 
 export function upcomingRaces(races: { date: string; priority: string }[], today: string) {
   return races
@@ -85,8 +86,8 @@ export default function Today() {
           {recent.length ? recent.map((a) => (
             <Link key={a.id} to={`/activities/${a.id}`} className="list-item">
               <SportDot sport={a.sport} />
-              <div className="grow"><div className="title">{a.name}</div><div className="small muted">{niceDate(a.start)}</div></div>
-              <div className="small">{distance(a.distance_m)} · {duration(a.duration_s)}</div>
+              <div className="grow"><div className="title">{titleIn(b, a)}</div><div className="small muted">{niceDate(a.start)}</div></div>
+              <div className="small">{distance(a.distance_m)} · {timeLabel(a)}</div>
             </Link>
           )) : <Empty>No activities yet. Sync Garmin in Settings or run <code>python -m tri sync</code>.</Empty>}
         </section>

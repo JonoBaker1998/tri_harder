@@ -101,3 +101,28 @@ def test_summary_excludes_strava(tmp_path):
     ids = [a["id"] for a in out["activities"]]
     assert ids == ["garmin-1"]
     assert "polyline" not in out["activities"][0]
+
+
+def test_swim_load_counts_only_swimming_time():
+    a = act("s", "swim", "2026-11-20", 75)
+    a.moving_s = 30 * 60  # 30 min swimming in a 75 min pool visit
+    assert activity_load(a, {}) == pytest.approx(30 * 0.9)
+
+
+def test_swim_without_moving_time_uses_duration():
+    assert activity_load(act("s", "swim", "2026-11-20", 40), {}) == pytest.approx(40 * 0.9)
+
+
+def test_non_swim_keeps_elapsed_time():
+    a = act("b", "bike", "2026-11-20", 60)
+    a.moving_s = 45 * 60  # coffee stop still counts for rides
+    assert activity_load(a, {}) == pytest.approx(60 * 0.8)
+
+
+def test_swim_compliance_uses_swimming_time():
+    a = act("s", "swim", "2026-11-23", 75)
+    a.moving_s = 30 * 60
+    plan = Plan(sessions=[sess("p", "swim", "2026-11-23", 45)])
+    status = match_sessions(plan, [a], date(2026, 11, 29))
+    assert status["sessions"]["p"]["status"] == "partial"
+    assert week_compliance(plan, [a], "2026-W48")["by_sport"]["swim"]["actual_min"] == 30

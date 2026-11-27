@@ -54,3 +54,8 @@ export function niceDate(iso: string): string {
 export const SPORT_LABEL: Record<string, string> = {
   swim: 'Swim', bike: 'Bike', run: 'Run', strength: 'Strength', other: 'Other',
 }
+
+/** Training time: swims count only time swimming (pool rests excluded); other sports count elapsed time. */
+export function activeSeconds(a: { sport: Sport; duration_s: number; moving_s: number | null }): number {
+  return a.sport === 'swim' && a.moving_s ? a.moving_s : a.duration_s
+}
