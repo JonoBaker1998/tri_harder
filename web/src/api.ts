@@ -13,5 +13,7 @@ export const api = {
   decide: (week: string, id: string, accept: boolean) => send('POST', `api/proposals/${week}/${id}`, { accept }),
   saveRaces: (races: unknown[]) => send('PUT', 'api/races', races),
   saveSettings: (patch: Record<string, unknown>) => send('PUT', 'api/settings', patch),
+  addActivity: (a: Record<string, unknown>) => send('POST', 'api/activities', a),
+  deleteActivity: (id: string) => send('DELETE', `api/activities/${id}`),
   sync: () => send<{ written: number }>('POST', 'api/sync', {}),
 }

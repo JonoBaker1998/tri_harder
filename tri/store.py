@@ -48,6 +48,13 @@ class Store:
     def save_activity(self, a: Activity) -> None:
         self._write(f"activities/{a.id}.json", a.to_dict())
 
+    def delete_activity(self, activity_id: str) -> bool:
+        p = self.root / "activities" / f"{activity_id}.json"
+        if p.parent != self.root / "activities" or not p.is_file():
+            return False
+        p.unlink()
+        return True
+
     # plan
     def plan(self) -> Plan:
         return Plan.from_dict(self._read("plan.json", {}))

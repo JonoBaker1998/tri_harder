@@ -3,7 +3,7 @@ export type Sport = 'swim' | 'bike' | 'run' | 'strength' | 'other'
 
 export interface Activity {
   id: string
-  source: 'garmin' | 'file' | 'strava'
+  source: 'garmin' | 'file' | 'strava' | 'manual'
   sport: Sport
   name: string
   start: string

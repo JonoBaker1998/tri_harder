@@ -10,11 +10,13 @@ from pathlib import Path
 from typing import Callable
 
 from .bundle import build_bundle
+from .manual import manual_activity
 from .model import Race
 from .plan import ProposalError, decide
 from .store import Store
 
 _PROPOSAL = re.compile(r"^/api/proposals/(\d{4}-W\d{2})/([\w.-]+)$")
+_MANUAL = re.compile(r"^/api/activities/(manual-[\w-]+)$")
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -76,6 +78,13 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(200, p.to_dict())
             except ProposalError as e:
                 return self._json(409, {"error": str(e)})
+        if path == "/api/activities":
+            try:
+                a = manual_activity(self._body() or {})
+            except (ValueError, AttributeError) as e:
+                return self._json(400, {"error": str(e)})
+            self.store.save_activity(a)
+            return self._json(201, a.to_dict())
         if path == "/api/sync":
             try:
                 return self._json(200, {"written": self.sync()})
@@ -97,6 +106,15 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(200, {"ok": True})
         except (TypeError, ValueError, AttributeError) as e:
             return self._json(400, {"error": f"bad request: {e}"})
+        return self._json(404, {"error": "not found"})
+
+
+    def do_DELETE(self):
+        if not self._guard(write=True):
+            return
+        m = _MANUAL.match(self.path.split("?")[0])  # only manually added activities can be deleted
+        if m and self.store.delete_activity(m[1]):
+            return self._json(200, {"ok": True})
         return self._json(404, {"error": "not found"})
 
 

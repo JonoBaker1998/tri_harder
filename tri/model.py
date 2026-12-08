@@ -22,7 +22,7 @@ class _Record:
 @dataclass
 class Activity(_Record):
     id: str
-    source: str  # garmin | file | strava
+    source: str  # garmin | file | strava | manual
     sport: str
     name: str
     start: str  # ISO 8601 local time with offset

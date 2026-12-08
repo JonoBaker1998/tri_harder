@@ -92,3 +92,29 @@ def test_rejects_foreign_host_header(server):
     _, base = server
     # DNS-rebinding: a page on evil.example resolving to 127.0.0.1 sends its own Host header.
     assert raw(base + "/api/bundle", "GET", None, {"Host": "evil.example:8787"}) == 403
+
+
+def test_add_and_delete_manual_activity(server):
+    st, base = server
+    code, body = call(base + "/api/activities", "POST",
+                      {"sport": "swim", "date": "2026-11-30", "duration_min": 45, "swim_min": 30, "distance_km": 1.8})
+    assert code == 201
+    a = json.loads(body)
+    assert [x.id for x in st.activities()] == [a["id"]]
+    assert call(base + f"/api/activities/{a['id']}", "DELETE")[0] == 200
+    assert st.activities() == []
+
+
+def test_add_activity_rejects_bad_input(server):
+    st, base = server
+    code, body = call(base + "/api/activities", "POST", {"sport": "yoga", "date": "2026-11-30", "duration_min": 30})
+    assert code == 400 and "error" in json.loads(body)
+    assert st.activities() == []
+
+
+def test_cannot_delete_garmin_activity(server):
+    from tri.model import Activity
+    st, base = server
+    st.save_activity(Activity("garmin-1", "garmin", "run", "r", "2026-11-30T07:00:00+01:00", 1800))
+    assert call(base + "/api/activities/garmin-1", "DELETE")[0] == 404
+    assert len(st.activities()) == 1

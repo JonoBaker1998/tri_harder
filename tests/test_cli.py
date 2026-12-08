@@ -12,7 +12,7 @@ def test_seed_writes_costa_navarino(tmp_path, monkeypatch):
     races = Store(tmp_path).races()
     assert len(races) == 1
     r = races[0]
-    assert (r.name, r.date, r.priority, r.date_confirmed) == ("IRONMAN 70.3 Costa Navarino", "2027-10-24", "A", False)
+    assert (r.name, r.date, r.priority, r.date_confirmed) == ("IRONMAN 70.3 Costa Navarino", "2027-10-31", "A", True)
     main(["seed"])  # does not duplicate or overwrite
     assert len(Store(tmp_path).races()) == 1
 

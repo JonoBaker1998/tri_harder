@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { api } from '../api'
+import AddActivity from '../components/AddActivity'
 import { useData } from '../data'
 import { Empty, SportDot } from '../components/bits'
 import Markdown from '../components/Markdown'
@@ -9,8 +11,9 @@ import { poolRests, timeLabel, titleIn } from '../describe'
 import type { LatLngTuple } from 'leaflet'
 
 export function Activities() {
-  const { bundle: b } = useData()
+  const { bundle: b, mode } = useData()
   const [sport, setSport] = useState('all')
+  const [adding, setAdding] = useState(false)
   const list = [...b.activities]
     .filter((a) => sport === 'all' || a.sport === sport)
     .sort((x, y) => y.start.localeCompare(x.start))
@@ -18,11 +21,15 @@ export function Activities() {
     <div className="stack">
       <div className="spread">
         <h1>Activities</h1>
+        <div className="row">
+        {mode === 'local' && !adding && <button className="primary" onClick={() => setAdding(true)}>+ Add activity</button>}
         <select value={sport} onChange={(e) => setSport(e.target.value)} aria-label="Filter by sport">
           <option value="all">All sports</option>
           {Object.entries(SPORT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
+        </div>
       </div>
+      {adding && <AddActivity onDone={() => setAdding(false)} />}
       <div className="card">
         {list.length ? list.map((a) => (
           <Link key={a.id} to={`/activities/${a.id}`} className="list-item">
@@ -44,7 +51,8 @@ export function Activities() {
 
 export function ActivityDetail() {
   const { id } = useParams()
-  const { bundle: b } = useData()
+  const { bundle: b, mode, refresh } = useData()
+  const navigate = useNavigate()
   const a = b.activities.find((x) => x.id === id)
   if (!a) return <Empty>Activity not found. <Link to="/activities">Back to activities</Link></Empty>
   const sessionId = Object.entries(b.metrics.sessions).find(([, v]) => v.activity_id === a.id)?.[0]
@@ -59,12 +67,25 @@ export function ActivityDetail() {
     ['Max HR', a.max_hr ? `${Math.round(a.max_hr)} bpm` : '—'],
     ['Elevation', a.elevation_gain_m != null ? `${Math.round(a.elevation_gain_m)} m` : '—'],
   ]
+  async function remove() {
+    if (!a || !window.confirm('Delete this manually added activity?')) return
+    try {
+      await api.deleteActivity(a.id)
+      await refresh()
+      navigate('/activities')
+    } catch (err) {
+      window.alert((err as Error).message)
+    }
+  }
   if (a.avg_power_w) stats.push(['Avg power', `${Math.round(a.avg_power_w)} W`])
   return (
     <div className="stack">
-      <Link to="/activities" className="small">← Activities</Link>
+      <div className="spread">
+        <Link to="/activities" className="small">← Activities</Link>
+        {a.source === 'manual' && mode === 'local' && <button className="danger" onClick={remove}>Delete</button>}
+      </div>
       <h1 className="row"><SportDot sport={a.sport} /> {titleIn(b, a)}</h1>
-      <div className="muted">{niceDate(a.start)} · {a.start.slice(11, 16)} · {SPORT_LABEL[a.sport]} · {a.name} (from {a.source})</div>
+      <div className="muted">{niceDate(a.start)} · {a.start.slice(11, 16)} · {SPORT_LABEL[a.sport]} · {a.name} ({a.source === 'manual' ? 'added manually' : `from ${a.source}`})</div>
       <div className="card stats">
         {stats.map(([k, v]) => <div key={k} className="stat"><div className="v">{v}</div><div className="k">{k}</div></div>)}
       </div>

@@ -14,10 +14,10 @@ def cmd_seed(args, store: Store) -> int:
         print("races.json already exists; leaving it alone")
         return 0
     store.save_races([Race(
-        id="costa-navarino-703-2027", name="IRONMAN 70.3 Costa Navarino", date="2027-10-24",
+        id="costa-navarino-703-2027", name="IRONMAN 70.3 Costa Navarino", date="2027-10-31",
         location="Costa Navarino, Messinia, Greece", distance="70.3", priority="A",
         url="",
-        notes="2026 edition was 25 Oct 2026; 2027 date estimated — confirm.", date_confirmed=False,
+        notes="Race day 31 Oct 2027.", date_confirmed=True,
     )])
     print("Seeded races.json")
     return 0
