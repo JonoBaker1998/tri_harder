@@ -1,3 +1,4 @@
+import SendToGarmin from '../components/SendToGarmin'
 import { useState } from 'react'
 import { useData } from '../data'
 import { api } from '../api'
@@ -7,13 +8,14 @@ import { describeProposal, groupByWeek } from '../plan'
 import type { Proposal, Session, SessionStatus } from '../types'
 import { isoWeek, weekBounds } from '../weeks'
 
-function SessionLine({ s, status }: { s: Session; status?: SessionStatus }) {
+function SessionLine({ s, status, send }: { s: Session; status?: SessionStatus; send?: boolean }) {
   return (
     <div className="session">
       <SportDot sport={s.sport} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div><strong>{s.title}</strong> <span className="small muted">{niceDate(s.date).split(',').slice(0, 2).join(',')} · {minutes(s.duration_min)}{s.distance_km ? ` · ${s.distance_km} km` : ''} · {s.type}</span></div>
         {s.description && <div className="small muted">{s.description}</div>}
+        {send && <div style={{ marginTop: 4 }}><SendToGarmin s={s} /></div>}
       </div>
       {status && <span className={`pill status-${status}`}>{status}</span>}
     </div>
@@ -117,7 +119,7 @@ export default function PlanPage() {
               <h2 style={{ margin: 0 }}>{week === thisWeek ? 'This week' : week} <span className="small muted">{niceDate(mon)} – {niceDate(sun)}</span></h2>
               <span className="small muted">{phase ? `${phase.name} · ` : ''}{minutes(total)} planned{c != null && week <= thisWeek ? ` · ${Math.round(c * 100)}% done` : ''}</span>
             </div>
-            {sessions.map((s) => <SessionLine key={s.id} s={s} status={b.metrics.sessions[s.id]?.status} />)}
+            {sessions.map((s) => <SessionLine key={s.id} s={s} status={b.metrics.sessions[s.id]?.status} send />)}
           </section>
         )
       }) : <Empty>No plan yet. In Claude Code, run <code>/draft-plan</code>, then accept the draft here.</Empty>}

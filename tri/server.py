@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Callable
 
 from .bundle import build_bundle
+from .garmin_push import push_course, push_workout
 from .manual import manual_activity
 from .model import Race
 from .plan import ProposalError, decide
@@ -22,6 +23,7 @@ _MANUAL = re.compile(r"^/api/activities/(manual-[\w-]+)$")
 class Handler(SimpleHTTPRequestHandler):
     store: Store
     sync: Callable[[], int]
+    garmin: Callable[[], object]  # returns a logged-in garminconnect client
 
     def log_message(self, fmt, *args):  # quieter console
         pass
@@ -85,12 +87,28 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(400, {"error": str(e)})
             self.store.save_activity(a)
             return self._json(201, a.to_dict())
+        if path in ("/api/garmin/workout", "/api/garmin/course"):
+            return self._send_to_garmin(path, self._body() or {})
         if path == "/api/sync":
             try:
                 return self._json(200, {"written": self.sync()})
             except Exception as e:  # Garmin login/network problems
                 return self._json(502, {"error": f"Garmin sync failed: {e}"})
         return self._json(404, {"error": "not found"})
+
+    def _send_to_garmin(self, path: str, body: dict):
+        try:
+            if path == "/api/garmin/workout":
+                s = next((x for x in self.store.plan().sessions if x.id == body.get("session_id")), None)
+                if s is None:
+                    return self._json(404, {"error": "That session is no longer in the plan."})
+                return self._json(200, push_workout(self.garmin(), self.store, s, self.store.settings()))
+            return self._json(200, push_course(self.garmin(), str(body.get("name") or "tri_harder route"),
+                                               body.get("coords") or [], str(body.get("sport") or "run")))
+        except ValueError as e:
+            return self._json(400, {"error": str(e)})
+        except Exception as e:  # Garmin login/network/API changes
+            return self._json(502, {"error": f"Garmin Connect said no: {e}"})
 
     def do_PUT(self):
         if not self._guard(write=True):
@@ -129,6 +147,13 @@ class LocalServer(ThreadingHTTPServer):
         self.server_name, self.server_port = "localhost", self.server_address[1]
 
 
-def make_server(store: Store, port: int, static_dir: Path, sync: Callable[[], int]) -> "LocalServer":
-    handler = type("BoundHandler", (Handler,), {"store": store, "sync": staticmethod(sync)})
+def _garmin_login():
+    from .garmin import login
+
+    return login()
+
+
+def make_server(store: Store, port: int, static_dir: Path, sync: Callable[[], int],
+                garmin: Callable[[], object] = _garmin_login) -> "LocalServer":
+    handler = type("BoundHandler", (Handler,), {"store": store, "sync": staticmethod(sync), "garmin": staticmethod(garmin)})
     return LocalServer(("127.0.0.1", port), partial(handler, directory=str(static_dir)))

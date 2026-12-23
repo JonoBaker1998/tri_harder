@@ -16,4 +16,7 @@ export const api = {
   addActivity: (a: Record<string, unknown>) => send('POST', 'api/activities', a),
   deleteActivity: (id: string) => send('DELETE', `api/activities/${id}`),
   sync: () => send<{ written: number }>('POST', 'api/sync', {}),
+  sendWorkout: (sessionId: string) => send<{ workout_id: number; url: string }>('POST', 'api/garmin/workout', { session_id: sessionId }),
+  sendCourse: (name: string, sport: string, coords: number[][]) =>
+    send<{ course_id: number; url: string }>('POST', 'api/garmin/course', { name, sport, coords }),
 }

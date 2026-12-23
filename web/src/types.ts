@@ -86,6 +86,7 @@ export interface Bundle {
   proposals: Record<string, Proposal[]>
   reviews: Record<string, string>
   notes: Record<string, string>
+  garmin_pushed?: Record<string, { workout_id: number; schedule_id: number | null; url: string }>
   metrics: {
     fitness: FitnessPoint[]
     weeks: WeekCompliance[]

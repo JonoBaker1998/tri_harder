@@ -1,3 +1,4 @@
+import SendToGarmin from '../components/SendToGarmin'
 import { Link } from 'react-router-dom'
 import { useData } from '../data'
 import { Countdown, Empty, OnTrack, SportDot } from '../components/bits'
@@ -52,6 +53,7 @@ export default function Today() {
               <div style={{ flex: 1 }}>
                 <strong>{s.title}</strong> <span className="muted small">{minutes(s.duration_min)} · {s.type}</span>
                 {s.description && <div className="small muted">{s.description}</div>}
+                <div style={{ marginTop: 4 }}><SendToGarmin s={s} /></div>
               </div>
               <span className="pill">{b.metrics.sessions[s.id]?.status ?? 'upcoming'}</span>
             </div>

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip as LTooltip, useMap, useMapEvents } from 'react-leaflet'
 import type { LatLngTuple } from 'leaflet'
 import { useData } from '../data'
+import { api } from '../api'
 import { Empty } from '../components/bits'
 import { OSM_ATTR, OSM_TILES } from '../components/TrackMap'
 import { getOrsKey } from './Settings'
@@ -35,7 +36,9 @@ function FlyTo({ to, bounds }: { to: LatLon | null; bounds: LatLngTuple[] | null
 }
 
 export default function Routes() {
-  const { bundle: b } = useData()
+  const { bundle: b, mode } = useData()
+  const [sent, setSent] = useState<Record<string, string>>({})
+  const [sending, setSending] = useState('')
   const bases = b.settings.home_bases ?? []
   const [start, setStart] = useState<LatLon | null>(bases[0] ? { lat: bases[0].lat, lon: bases[0].lon } : null)
   const [startName, setStartName] = useState(bases[0]?.name ?? '')
@@ -100,6 +103,17 @@ export default function Routes() {
     setBusy(false)
     if (out.length) setMsg(out.every((c) => c.overlap > 0.2) ? 'No clean loop here: showing the least doubled-back options. Try a different start point or distance.' : disc.length > kept.length ? `${disc.length - kept.length} discovery loop(s) skipped: too far off ${km} km or too much doubling back.` : '')
     else setMsg((m) => m || 'No routes found. Try another distance or start point.')
+  }
+
+  async function sendCourse(c: Candidate) {
+    setSending(c.id); setMsg('')
+    const name = `${startName || 'Route'} ${sport === 'run' ? 'run' : 'ride'} ${(c.route.distanceM / 1000).toFixed(0)} km (${c.label})`
+    try {
+      const r = await api.sendCourse(name, sport, c.route.coords)
+      setSent((x) => ({ ...x, [c.id]: r.url }))
+      setMsg(`Sent “${name}” to Garmin Connect. On your phone, open it under Courses and tap Send to Device.`)
+    } catch (e) { setMsg((e as Error).message) }
+    setSending('')
   }
 
   const [min, max] = RANGES[sport]
@@ -182,9 +196,12 @@ export default function Routes() {
               </div>
               <div className="small" style={{ textAlign: 'right' }}>{(c.route.distanceM / 1000).toFixed(1)} km<div className="muted">↑ {Math.round(c.route.ascentM)} m</div></div>
               <button onClick={(e) => { e.stopPropagation(); downloadGpx(`${c.label} ${(c.route.distanceM / 1000).toFixed(0)}km`, c.route.coords) }}>GPX</button>
+              {mode === 'local' && (sent[c.id]
+                ? <a className="small" href={sent[c.id]} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>⌚ In Garmin ✓</a>
+                : <button disabled={!!sending} onClick={(e) => { e.stopPropagation(); sendCourse(c) }}>{sending === c.id ? 'Sending…' : '⌚ Send to Garmin'}</button>)}
             </div>
           ))}
-          <p className="small muted" style={{ marginBottom: 0 }}>To send a route to your watch: in Garmin Connect, go to Training → Courses → Import, choose the .gpx file, then send the course to your device.</p>
+          <p className="small muted" style={{ marginBottom: 0 }}>⌚ Send to Garmin puts the route in Garmin Connect under Courses; then open it in the Garmin Connect app and tap Send to Device. Or download the GPX and import it yourself.</p>
         </section>
       ) : !busy && <Empty>Pick a start and distance, then press “Suggest loops”. “Via” loops route you past parks, viewpoints and landmarks — a good way to explore a new city.</Empty>}
       <p className="small muted">Routing © openrouteservice.org (HeiGIT) · places from © OpenStreetMap contributors. Strava, Garmin and Komoot popularity data isn't available through their public APIs.</p>

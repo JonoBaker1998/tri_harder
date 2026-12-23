@@ -10,6 +10,24 @@ from tri.server import make_server
 from tri.store import Store
 
 
+class FakeGarmin:
+    def upload_workout(self, w):
+        return {"workoutId": 7}
+
+    def schedule_workout(self, wid, d):
+        return {"workoutScheduleId": 8}
+
+    def delete_workout(self, wid):
+        pass
+
+    class client:  # noqa: N801
+        @staticmethod
+        def post(_svc, path, **kw):
+            if path.endswith("/import"):
+                return {"geoPoints": [{"latitude": 1, "longitude": 2, "distance": 0.0}, {"latitude": 1.1, "longitude": 2, "distance": 500.0}]}
+            return {"courseId": 55}
+
+
 @pytest.fixture
 def server(tmp_path):
     static = tmp_path / "dist"
@@ -18,7 +36,7 @@ def server(tmp_path):
     st = Store(tmp_path / "data")
     st.save_plan(Plan(None, [], [Session("tue", "2026-12-01", "run", "easy", "t", 45)]))
     st.save_proposals("2026-W49", [Proposal("p1", "c", "remove", "tue", {}, "r", "pending", None)])
-    srv = make_server(st, 0, static, sync=lambda: 3)
+    srv = make_server(st, 0, static, sync=lambda: 3, garmin=lambda: FakeGarmin())
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield st, f"http://127.0.0.1:{srv.server_address[1]}"
     srv.shutdown()
@@ -118,3 +136,21 @@ def test_cannot_delete_garmin_activity(server):
     st.save_activity(Activity("garmin-1", "garmin", "run", "r", "2026-11-30T07:00:00+01:00", 1800))
     assert call(base + "/api/activities/garmin-1", "DELETE")[0] == 404
     assert len(st.activities()) == 1
+
+
+def test_send_session_to_garmin(server):
+    st, base = server
+    code, body = call(base + "/api/garmin/workout", "POST", {"session_id": "tue"})
+    assert code == 200 and json.loads(body)["workout_id"] == 7
+    assert json.loads(call(base + "/api/bundle")[1])["garmin_pushed"]["tue"]["workout_id"] == 7
+
+
+def test_send_unknown_session_is_404(server):
+    _, base = server
+    assert call(base + "/api/garmin/workout", "POST", {"session_id": "nope"})[0] == 404
+
+
+def test_send_route_to_garmin(server):
+    _, base = server
+    code, body = call(base + "/api/garmin/course", "POST", {"name": "Loop 1", "sport": "run", "coords": [[1, 2], [1.1, 2]]})
+    assert code == 200 and json.loads(body)["course_id"] == 55

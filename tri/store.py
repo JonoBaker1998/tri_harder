@@ -90,6 +90,13 @@ class Store:
         self._write("settings.json", settings)
 
     # claude-written text
+    def garmin_pushed(self) -> dict:
+        """Planned session id -> the Garmin workout it was sent as."""
+        return self._read("garmin_pushed.json", {})
+
+    def save_garmin_pushed(self, pushed: dict) -> None:
+        self._write("garmin_pushed.json", pushed)
+
     def reviews(self) -> dict[str, str]:
         return self._texts("reviews", ".md")
 

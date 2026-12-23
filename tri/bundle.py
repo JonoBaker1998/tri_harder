@@ -61,6 +61,7 @@ def build_bundle(store, today: date, privacy_m: float = 0) -> dict:
         "proposals": {w: [p.to_dict() for p in ps] for w, ps in store.all_proposals().items()},
         "reviews": store.reviews(),
         "notes": store.notes(),
+        "garmin_pushed": store.garmin_pushed(),
         "metrics": {
             "fitness": fitness_series(activities, settings, today, days=180),
             "weeks": [week_compliance(plan, activities, w, match) for w in weeks],

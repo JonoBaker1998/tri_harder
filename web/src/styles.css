@@ -223,3 +223,5 @@ button.primary { background: linear-gradient(135deg, var(--accent), var(--fun-3)
   .cal-day { overflow: hidden; }
 }
 .pill.clean { background: color-mix(in srgb, var(--green) 20%, transparent); }
+.send-garmin { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.send-garmin button.small, button.small { padding: 3px 8px; font-size: .8rem; }

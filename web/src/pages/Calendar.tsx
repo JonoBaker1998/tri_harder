@@ -1,3 +1,4 @@
+import SendToGarmin from '../components/SendToGarmin'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useData } from '../data'
@@ -153,6 +154,7 @@ export default function CalendarPage() {
               <div style={{ flex: 1 }}>
                 <strong>{s.title}</strong> {s.duration_min > 0 && <span className="muted small">{minutes(s.duration_min)}</span>}
                 {s.description && <div className="small muted">{s.description}</div>}
+                <div style={{ marginTop: 4 }}><SendToGarmin s={s} /></div>
               </div>
               {s.type !== 'rest' && <span className={`pill status-${st}`}>{st}</span>}
             </div>
