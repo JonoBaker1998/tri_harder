@@ -8,11 +8,12 @@ import Settings from './pages/Settings'
 import PlanPage from './pages/Plan'
 import Analysis from './pages/Analysis'
 import Routes_ from './pages/Routes'
+import CalendarPage from './pages/Calendar'
 import { Empty } from './components/bits'
 
-const NAV: [string, string][] = [
-  ['/', 'Today'], ['/plan', 'Plan'], ['/activities', 'Activities'], ['/analysis', 'Analysis'],
-  ['/races', 'Races'], ['/routes', 'Routes'], ['/settings', 'Settings'],
+const NAV: [string, string, string][] = [
+  ['/', '☀️', 'Today'], ['/calendar', '🗓️', 'Calendar'], ['/plan', '📋', 'Plan'], ['/activities', '⚡', 'Activities'],
+  ['/analysis', '📈', 'Analysis'], ['/races', '🏁', 'Races'], ['/routes', '🗺️', 'Routes'], ['/settings', '⚙️', 'Settings'],
 ]
 
 function Shell() {
@@ -21,14 +22,15 @@ function Shell() {
     <>
       <header className="topbar">
         <div className="topbar-inner">
-          <NavLink to="/" className="brand">tri<span>_harder</span></NavLink>
-          <nav className="nav">{NAV.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}</nav>
+          <NavLink to="/" className="brand"><span className="brand-emo" aria-hidden>🔱</span>tri<span>_harder</span></NavLink>
+          <nav className="nav">{NAV.map(([to, emoji, label]) => <NavLink key={to} to={to} end={to === '/'}><span aria-hidden>{emoji}</span> {label}</NavLink>)}</nav>
           <span className="mode-badge">{mode === 'local' ? 'local' : 'read-only'}</span>
         </div>
       </header>
       <main>
         <Routes>
           <Route path="/" element={<Today />} />
+          <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/plan" element={<PlanPage />} />
           <Route path="/activities" element={<Activities />} />
           <Route path="/activities/:id" element={<ActivityDetail />} />
