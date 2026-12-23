@@ -11,6 +11,8 @@ import type { LatLon } from '../routes/geo'
 import { filterByLength, pickWaypointSets } from '../routes/generate'
 import { downloadGpx } from '../routes/gpx'
 import { loopLabel, overlapRatio, rankLoops } from '../routes/overlap'
+import { elevationProfile } from '../routes/elevation'
+import { ElevationChart } from '../charts/Charts'
 import { roundTrip, viaPoints, type RouteResult, type RouteSport } from '../routes/ors'
 import { findPois, searchPlace, type Place, type Poi } from '../routes/overpass'
 
@@ -19,8 +21,8 @@ interface Candidate { id: string; label: string; kind: 'loop' | 'discovery'; rou
 const RANGES: Record<RouteSport, [number, number, number]> = { run: [3, 30, 10], road: [15, 150, 50], gravel: [10, 100, 35] }
 const COLORS = ['#0f6e78', '#d9692a', '#8a64c9', '#2a7fc1', '#c8453b', '#2f9a5e']
 
-function ClickToSet({ onPick }: { onPick: (p: LatLon) => void }) {
-  useMapEvents({ click: (e) => onPick({ lat: +e.latlng.lat.toFixed(5), lon: +e.latlng.lng.toFixed(5) }) })
+function ClickToSet({ onPick, enabled }: { onPick: (p: LatLon) => void; enabled: boolean }) {
+  useMapEvents({ click: (e) => { if (enabled) onPick({ lat: +e.latlng.lat.toFixed(5), lon: +e.latlng.lng.toFixed(5) }) } })
   return null
 }
 function FlyTo({ to, bounds }: { to: LatLon | null; bounds: LatLngTuple[] | null }) {
@@ -45,13 +47,18 @@ export default function Routes() {
   const [selected, setSelected] = useState(0)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const [moving, setMoving] = useState(false)
+  const [hover, setHover] = useState<number | null>(null)
   const key = getOrsKey()
 
   const sel = cands[selected]
   const bounds = useMemo(() => (sel ? sel.route.coords.map(([la, lo]) => [la, lo] as LatLngTuple) : null), [sel])
+  const profile = useMemo(() => (sel ? elevationProfile(sel.route.coords) : []), [sel])
+  const hoverPt = hover != null ? profile[hover] : undefined
+  const canMoveStart = !cands.length || moving
 
   function changeSport(s: RouteSport) { setSport(s); setKm(RANGES[s][2]) }
-  function pickStart(p: LatLon, name = 'Dropped pin') { setStart(p); setStartName(name); setCands([]); setResults([]) }
+  function pickStart(p: LatLon, name = 'Dropped pin') { setStart(p); setStartName(name); setCands([]); setResults([]); setMoving(false); setHover(null) }
 
   async function search(e: React.FormEvent) {
     e.preventDefault()
@@ -123,28 +130,51 @@ export default function Routes() {
         ))}</div>}
         <div className="row">
           <button className="primary" disabled={!start || !key || busy} onClick={generate}>{busy ? 'Working…' : 'Suggest loops'}</button>
-          <span className="small muted">{start ? `From ${startName} · or click the map to move the start` : 'Pick a start, or click the map'}</span>
+          <span className="small muted">{start ? `From ${startName}${cands.length ? '' : ' · or click the map to move the start'}` : 'Pick a start, or click the map'}</span>
         </div>
         {msg && <div className="small">{msg}</div>}
       </section>
 
       <MapContainer className="map" style={{ height: 460 }} center={start ? [start.lat, start.lon] : [51.5, 0]} zoom={start ? 13 : 4}>
         <TileLayer url={OSM_TILES} attribution={OSM_ATTR} />
-        <ClickToSet onPick={(p) => pickStart(p)} />
+        <ClickToSet enabled={canMoveStart} onPick={(p) => pickStart(p)} />
         <FlyTo to={start} bounds={bounds} />
         {cands.map((c, i) => i !== selected && (
-          <Polyline key={c.id} positions={c.route.coords.map(([la, lo]) => [la, lo] as LatLngTuple)} pathOptions={{ color: COLORS[i % COLORS.length], weight: 3, opacity: 0.35 }} eventHandlers={{ click: () => setSelected(i) }} />
+          <Polyline key={c.id} positions={c.route.coords.map(([la, lo]) => [la, lo] as LatLngTuple)} pathOptions={{ color: COLORS[i % COLORS.length], weight: 3, opacity: 0.35, interactive: false }} />
         ))}
-        {sel && <Polyline positions={bounds!} pathOptions={{ color: COLORS[selected % COLORS.length], weight: 5 }} />}
+        {sel && <Polyline positions={bounds!} pathOptions={{ color: COLORS[selected % COLORS.length], weight: 5, interactive: false }} />}
+        {/* Wide invisible lines on top so routes are easy to click; clicks don't reach the map. */}
+        {cands.map((c, i) => i !== selected && (
+          <Polyline key={`hit-${c.id}`} positions={c.route.coords.map(([la, lo]) => [la, lo] as LatLngTuple)}
+            pathOptions={{ color: COLORS[i % COLORS.length], weight: 18, opacity: 0, bubblingMouseEvents: false }}
+            eventHandlers={{ click: () => { setSelected(i); setHover(null) }, mouseover: (e) => e.target.setStyle({ opacity: 0.15 }), mouseout: (e) => e.target.setStyle({ opacity: 0 }) }}>
+            <LTooltip sticky>{c.label}: {(c.route.distanceM / 1000).toFixed(1)} km · {loopLabel(c.overlap)}</LTooltip>
+          </Polyline>
+        ))}
+        {hoverPt && <CircleMarker center={[hoverPt.lat, hoverPt.lon]} radius={7} pathOptions={{ color: '#fff', weight: 2, fillColor: COLORS[selected % COLORS.length], fillOpacity: 1, interactive: false }} />}
         {sel?.pois.map((p) => <CircleMarker key={p.name} center={[p.lat, p.lon]} radius={7} pathOptions={{ color: '#fff', weight: 2, fillColor: '#d39b1d', fillOpacity: 1 }}><LTooltip>{p.name}</LTooltip></CircleMarker>)}
         {start && <CircleMarker center={[start.lat, start.lon]} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: '#0f6e78', fillOpacity: 1 }}><LTooltip>Start: {startName}</LTooltip></CircleMarker>}
       </MapContainer>
+      {cands.length > 0 && (
+        <div className="row small" style={{ marginTop: -8 }}>
+          <span className="muted">{moving ? 'Click the map to set a new start point.' : 'Click a route on the map to select it.'}</span>
+          <button onClick={() => setMoving(!moving)}>{moving ? 'Cancel' : 'Move start'}</button>
+        </div>
+      )}
+      {sel && (
+        <section className="card">
+          <div className="spread"><h2 style={{ margin: 0 }}>Elevation: {sel.label}</h2>
+            <span className="small muted">{(sel.route.distanceM / 1000).toFixed(1)} km · ↑ {Math.round(sel.route.ascentM)} m
+              {profile.length > 1 && ` · ${Math.round(Math.min(...profile.map((p) => p.ele)))}–${Math.round(Math.max(...profile.map((p) => p.ele)))} m`}</span></div>
+          <ElevationChart points={profile} color={COLORS[selected % COLORS.length]} onHover={setHover} />
+        </section>
+      )}
 
       {cands.length > 0 ? (
         <section className="card">
           <h2>Suggestions</h2>
           {cands.map((c, i) => (
-            <div key={c.id} className="list-item" style={{ cursor: 'pointer', background: i === selected ? 'var(--surface-2)' : undefined }} onClick={() => setSelected(i)}>
+            <div key={c.id} className="list-item" style={{ cursor: 'pointer', background: i === selected ? 'var(--surface-2)' : undefined }} onClick={() => { setSelected(i); setHover(null) }}>
               <span className="dot" style={{ background: COLORS[i % COLORS.length] }} />
               <div className="grow">
                 <div className="title">{c.label} <span className={`pill${c.overlap < 0.05 ? ' clean' : ''}`}>{loopLabel(c.overlap)}</span></div>

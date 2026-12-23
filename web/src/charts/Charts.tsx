@@ -1,4 +1,4 @@
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { FitnessPoint, WeekCompliance } from '../types'
 import { SPORT_LABEL } from '../format'
 import { axis, useTheme } from './theme'
@@ -112,5 +112,32 @@ export function ComplianceChart({ weeks }: { weeks: WeekCompliance[] }) {
       </ResponsiveContainer>
     </div>
     </>
+  )
+}
+
+export function ElevationChart({ points, color, onHover }: {
+  points: { km: number; ele: number }[]; color: string; onHover?: (i: number | null) => void
+}) {
+  const t = useTheme()
+  if (points.length < 2) return <div className="small muted">No elevation data for this route.</div>
+  const eles = points.map((p) => p.ele)
+  const lo = Math.min(...eles), hi = Math.max(...eles)
+  const pad = Math.max(10, (hi - lo) * 0.15)
+  return (
+    <div className="chart-sm">
+      <ResponsiveContainer>
+        <AreaChart data={points} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}
+          onMouseMove={(s) => onHover?.(s?.activeTooltipIndex != null ? Number(s.activeTooltipIndex) : null)}
+          onMouseLeave={() => onHover?.(null)}>
+          <CartesianGrid vertical={false} stroke={t['--line']} />
+          <XAxis dataKey="km" type="number" domain={[0, 'dataMax']} tickFormatter={(v) => `${Math.round(v)} km`} {...axis(t)} />
+          <YAxis dataKey="ele" domain={[Math.floor(lo - pad), Math.ceil(hi + pad)]} unit=" m" width={64} {...axis(t)} axisLine={false} />
+          <Tooltip cursor={{ stroke: t['--muted'] }} content={({ active, payload }) => active && payload?.length ? (
+            <div className="tip"><div><span className="k">Distance</span> {Number(payload[0].payload.km).toFixed(1)} km</div>
+              <div><span className="k">Elevation</span> {Math.round(Number(payload[0].payload.ele))} m</div></div>) : null} />
+          <Area isAnimationActive={false} type="monotone" dataKey="ele" stroke={color} strokeWidth={2} fill={color} fillOpacity={0.18} />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
   )
 }
