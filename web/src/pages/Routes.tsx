@@ -6,6 +6,7 @@ import { useData } from '../data'
 import { Empty } from '../components/bits'
 import { OSM_ATTR, OSM_TILES } from '../components/TrackMap'
 import { getOrsKey } from './Settings'
+import { locate } from '../locate'
 import type { LatLon } from '../routes/geo'
 import { filterByLength, pickWaypointSets } from '../routes/generate'
 import { downloadGpx } from '../routes/gpx'
@@ -112,9 +113,7 @@ export default function Routes() {
         <form className="row" onSubmit={search}>
           <input style={{ flex: 1, minWidth: 180 }} placeholder="Search a place: hotel, street, city…" value={query} onChange={(e) => setQuery(e.target.value)} />
           <button type="submit">Search</button>
-          <button type="button" onClick={() => navigator.geolocation?.getCurrentPosition(
-            (p) => pickStart({ lat: +p.coords.latitude.toFixed(5), lon: +p.coords.longitude.toFixed(5) }, 'My location'),
-            () => setMsg('Could not get your location.'))}>Use my location</button>
+          <button type="button" onClick={() => { setMsg('Finding your location…'); locate().then((p) => { setMsg(''); pickStart(p, 'My location') }, (e: Error) => setMsg(e.message)) }}>Use my location</button>
         </form>
         {results.length > 0 && <div>{results.map((r) => (
           <button key={r.name} className="list-item" style={{ width: '100%', border: 0, textAlign: 'left' }} onClick={() => pickStart(r, r.name.split(',')[0])}>{r.name}</button>

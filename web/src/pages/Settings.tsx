@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { api } from '../api'
 import { forgetPass, useData } from '../data'
 import type { HomeBase } from '../types'
+import { locate } from '../locate'
+import { searchPlace, type Place } from '../routes/overpass'
 
 export const ORS_KEY = 'tri.orsKey'
 export function getOrsKey(): string {
@@ -17,6 +19,7 @@ export default function Settings() {
   const [ors, setOrs] = useState(getOrsKey())
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
+  const [find, setFind] = useState<{ i: number; q: string; results: Place[] } | null>(null)
 
   async function saveProfile() {
     setMsg('')
@@ -38,11 +41,22 @@ export default function Settings() {
     } catch (e) { setMsg(`${(e as Error).message}. Try \`python -m tri sync\` in a terminal (it can ask for your MFA code).`) }
     setBusy(false)
   }
-  function useLocation(i: number) {
-    navigator.geolocation?.getCurrentPosition(
-      (p) => setBases(bases.map((x, j) => (j === i ? { ...x, lat: +p.coords.latitude.toFixed(5), lon: +p.coords.longitude.toFixed(5) } : x))),
-      () => setMsg('Could not get your location.'),
-    )
+  function setCoords(i: number, lat: number, lon: number) {
+    setBases((bs) => bs.map((x, j) => (j === i ? { ...x, lat: +lat.toFixed(5), lon: +lon.toFixed(5) } : x)))
+  }
+  async function useLocation(i: number) {
+    setMsg('Finding your location…')
+    try { const p = await locate(); setCoords(i, p.lat, p.lon); setMsg('Got it. Press Save to keep it.') }
+    catch (e) { setMsg((e as Error).message) }
+  }
+  async function findPlace(e: React.FormEvent) {
+    e.preventDefault()
+    if (!find?.q.trim()) return
+    try {
+      const results = await searchPlace(find.q)
+      setFind({ ...find, results })
+      setMsg(results.length ? '' : 'No places found. Try a street and town, e.g. "Main Rd, Langebaan".')
+    } catch (err) { setMsg((err as Error).message) }
   }
   function saveOrs(v: string) {
     setOrs(v)
@@ -82,9 +96,24 @@ export default function Settings() {
             <label>Latitude<input value={x.lat} disabled={!local} onChange={(e) => setBases(bases.map((y, j) => (j === i ? { ...y, lat: Number(e.target.value) } : y)))} /></label>
             <label>Longitude<input value={x.lon} disabled={!local} onChange={(e) => setBases(bases.map((y, j) => (j === i ? { ...y, lon: Number(e.target.value) } : y)))} /></label>
             {local && <div className="row" style={{ alignSelf: 'end' }}>
+              <button onClick={() => setFind({ i, q: '', results: [] })}>Search a place</button>
               <button onClick={() => useLocation(i)}>Use my location</button>
               <button className="danger" onClick={() => setBases(bases.filter((_, j) => j !== i))}>Remove</button>
             </div>}
+            {find?.i === i && (
+              <div style={{ gridColumn: '1 / -1' }}>
+                <form className="row" onSubmit={findPlace}>
+                  <input autoFocus style={{ flex: 1, minWidth: 180 }} placeholder="Address, street, town…" value={find.q}
+                    onChange={(e) => setFind({ ...find, q: e.target.value })} />
+                  <button type="submit">Search</button>
+                  <button type="button" onClick={() => setFind(null)}>Cancel</button>
+                </form>
+                {find.results.map((r) => (
+                  <button key={r.name} className="list-item" style={{ width: '100%', border: 0, textAlign: 'left' }}
+                    onClick={() => { setCoords(i, r.lat, r.lon); setFind(null); setMsg(`Set to ${r.name.split(',').slice(0, 2).join(',')}. Press Save to keep it.`) }}>{r.name}</button>
+                ))}
+              </div>
+            )}
           </div>
         ))}
         {local && <div className="row">
