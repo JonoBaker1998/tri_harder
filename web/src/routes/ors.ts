@@ -1,4 +1,4 @@
-// OpenRouteService (free key: openrouteservice.org). Coordinates are [lon, lat] on the wire.
+// OpenRouteService, run by HeiGIT (free key: account.heigit.org). Coordinates are [lon, lat] on the wire.
 import type { LatLon } from './geo'
 
 export type RouteSport = 'run' | 'road' | 'gravel'
@@ -7,7 +7,7 @@ export const PROFILE: Record<RouteSport, string> = { run: 'foot-walking', road: 
 export interface RouteResult { coords: number[][]; distanceM: number; ascentM: number }
 
 async function directions(profile: string, key: string, body: Record<string, unknown>): Promise<RouteResult> {
-  const r = await fetch(`https://api.openrouteservice.org/v2/directions/${profile}/geojson`, {
+  const r = await fetch(`https://api.heigit.org/openrouteservice/v2/directions/${profile}/geojson`, {
     method: 'POST',
     headers: { Authorization: key, 'Content-Type': 'application/json', Accept: 'application/geo+json' },
     body: JSON.stringify({ elevation: true, instructions: false, ...body }),

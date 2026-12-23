@@ -94,7 +94,7 @@ export default function Settings() {
       </section>
       <section className="card stack">
         <h2>Route planning</h2>
-        <label>OpenRouteService API key (free at openrouteservice.org — stays in this browser only)
+        <label>OpenRouteService API key (free at account.heigit.org; stays in this browser only)
           <input type="password" value={ors} onChange={(e) => saveOrs(e.target.value)} placeholder="paste key" /></label>
       </section>
       {mode === 'pages' && (

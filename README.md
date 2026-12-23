@@ -25,7 +25,7 @@ cd web && npm install && npm run build && cd ..
 ```
 
 Then in the app's **Settings**, add your max/resting heart rate, your home bases and a free
-[OpenRouteService](https://openrouteservice.org/dev/#/signup) key (for routes).
+[OpenRouteService](https://account.heigit.org) key (run by HeiGIT) (for routes).
 
 Want to look around first? `TRI_DATA=demo-data .venv/bin/python scripts/make_demo.py` and
 `TRI_DATA=demo-data .venv/bin/python -m tri serve` show the app with fake data.
