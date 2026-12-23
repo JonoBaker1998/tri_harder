@@ -10,10 +10,11 @@ import { locate } from '../locate'
 import type { LatLon } from '../routes/geo'
 import { filterByLength, pickWaypointSets } from '../routes/generate'
 import { downloadGpx } from '../routes/gpx'
+import { loopLabel, overlapRatio, rankLoops } from '../routes/overlap'
 import { roundTrip, viaPoints, type RouteResult, type RouteSport } from '../routes/ors'
 import { findPois, searchPlace, type Place, type Poi } from '../routes/overpass'
 
-interface Candidate { id: string; label: string; kind: 'loop' | 'discovery'; route: RouteResult; pois: Poi[] }
+interface Candidate { id: string; label: string; kind: 'loop' | 'discovery'; route: RouteResult; pois: Poi[]; overlap: number }
 
 const RANGES: Record<RouteSport, [number, number, number]> = { run: [3, 30, 10], road: [15, 150, 50], gravel: [10, 100, 35] }
 const COLORS = ['#0f6e78', '#d9692a', '#8a64c9', '#2a7fc1', '#c8453b', '#2f9a5e']
@@ -68,27 +69,29 @@ export default function Routes() {
     setBusy(true); setMsg('Finding loops…'); setCands([])
     const target = km * 1000
     const out: Candidate[] = []
-    const loops = Promise.allSettled([1, 2, 3].map((seed) => roundTrip(start, sport, target, seed, key)))
+    const loops = Promise.allSettled([1, 2, 3, 4, 5, 6, 7].map((seed) => roundTrip(start, sport, target, seed, key)))
     let discovery: Promise<PromiseSettledResult<Candidate>[]> = Promise.resolve([])
     try {
       const pois = await findPois(start, 0.4 * target)
       const sets = pickWaypointSets(start, pois, target, 3)
       discovery = Promise.allSettled(sets.map(async (set, i) => ({
         id: `d${i}`, label: `Via ${set.map((p) => p.name).join(' & ')}`, kind: 'discovery' as const,
-        route: await viaPoints([start, ...set, start], sport, key), pois: set,
+        route: await viaPoints([start, ...set, start], sport, key), pois: set, overlap: 0,
       })))
     } catch (err) { setMsg((err as Error).message) }
+    const loopsOk: Candidate[] = []
     ;(await loops).forEach((r, i) => {
-      if (r.status === 'fulfilled') out.push({ id: `l${i}`, label: `Loop ${i + 1}`, kind: 'loop', route: r.value, pois: [] })
+      if (r.status === 'fulfilled') loopsOk.push({ id: `l${i}`, label: '', kind: 'loop', route: r.value, pois: [], overlap: overlapRatio(r.value.coords) })
       else setMsg((r.reason as Error).message)
     })
-    const disc = (await discovery).flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
-    const kept = disc.filter((c) => filterByLength([c.route], target).length)
+    rankLoops(loopsOk, 3).forEach((c, i) => out.push({ ...c, label: `Loop ${i + 1}` }))
+    const disc = (await discovery).flatMap((r) => (r.status === 'fulfilled' ? [{ ...r.value, overlap: overlapRatio(r.value.route.coords) }] : []))
+    const kept = rankLoops(disc.filter((c) => filterByLength([c.route], target).length), 3)
     out.push(...kept)
     setCands(out)
     setSelected(0)
     setBusy(false)
-    if (out.length) setMsg(disc.length > kept.length ? `${disc.length - kept.length} discovery loop(s) skipped: more than 15% off ${km} km.` : '')
+    if (out.length) setMsg(out.every((c) => c.overlap > 0.2) ? 'No clean loop here: showing the least doubled-back options. Try a different start point or distance.' : disc.length > kept.length ? `${disc.length - kept.length} discovery loop(s) skipped: too far off ${km} km or too much doubling back.` : '')
     else setMsg((m) => m || 'No routes found. Try another distance or start point.')
   }
 
@@ -144,7 +147,7 @@ export default function Routes() {
             <div key={c.id} className="list-item" style={{ cursor: 'pointer', background: i === selected ? 'var(--surface-2)' : undefined }} onClick={() => setSelected(i)}>
               <span className="dot" style={{ background: COLORS[i % COLORS.length] }} />
               <div className="grow">
-                <div className="title">{c.label}</div>
+                <div className="title">{c.label} <span className={`pill${c.overlap < 0.05 ? ' clean' : ''}`}>{loopLabel(c.overlap)}</span></div>
                 <div className="small muted">{c.kind === 'discovery' ? `Passes ${c.pois.map((p) => `${p.name} (${p.kind})`).join(', ')}` : 'Quiet loop on paths suited to your sport'}</div>
               </div>
               <div className="small" style={{ textAlign: 'right' }}>{(c.route.distanceM / 1000).toFixed(1)} km<div className="muted">↑ {Math.round(c.route.ascentM)} m</div></div>
@@ -154,7 +157,7 @@ export default function Routes() {
           <p className="small muted" style={{ marginBottom: 0 }}>To send a route to your watch: in Garmin Connect, go to Training → Courses → Import, choose the .gpx file, then send the course to your device.</p>
         </section>
       ) : !busy && <Empty>Pick a start and distance, then press “Suggest loops”. “Via” loops route you past parks, viewpoints and landmarks — a good way to explore a new city.</Empty>}
-      <p className="small muted">Routing © openrouteservice.org · places from © OpenStreetMap contributors. Strava, Garmin and Komoot popularity data isn't available through their public APIs.</p>
+      <p className="small muted">Routing © openrouteservice.org (HeiGIT) · places from © OpenStreetMap contributors. Strava, Garmin and Komoot popularity data isn't available through their public APIs.</p>
     </div>
   )
 }

@@ -222,3 +222,4 @@ button.primary { background: linear-gradient(135deg, var(--accent), var(--fun-3)
   .fun-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cal-day { overflow: hidden; }
 }
+.pill.clean { background: color-mix(in srgb, var(--green) 20%, transparent); }

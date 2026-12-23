@@ -28,7 +28,7 @@ async function directions(profile: string, key: string, body: Record<string, unk
 export function roundTrip(start: LatLon, sport: RouteSport, lengthM: number, seed: number, key: string) {
   return directions(PROFILE[sport], key, {
     coordinates: [[start.lon, start.lat]],
-    options: { round_trip: { length: Math.round(lengthM), points: 5, seed } },
+    options: { round_trip: { length: Math.round(lengthM), points: 7, seed } },
   })
 }
 
